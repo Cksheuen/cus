@@ -443,15 +443,39 @@ def test_install_and_uninstall_only_write_temp_plist_with_fake_launchctl(tmp_pat
         calls.append(command)
         return Result(1 if command[:2] == ['launchctl', 'print'] else 0)
 
-    with patch.object(g, 'setup_logging'):
+    with patch.object(g, 'setup_logging'), patch.object(g.sys, 'platform', 'darwin'):
         assert g.install_governor(core, port=18672, max_inflight=12, upstream_url='https://relay.example.com', run=fake_run) == 0
-    target = g.plist_path(home)
-    data = plistlib.loads(target.read_bytes())
-    assert data['Label'] == g.LABEL
-    assert data['ProgramArguments'][2] == 'governor'
-    assert '--max-inflight' in data['ProgramArguments']
-    assert '--upstream' in data['ProgramArguments']
-    assert data['StandardErrorPath'].endswith('governor.launchd.log')
-    assert any(command[:3] == ['launchctl', 'bootstrap', f'gui/{os.getuid()}'] for command in calls)
-    assert g.uninstall_governor(core, run=fake_run) == 0
-    assert not target.exists()
+        target = g.plist_path(home)
+        data = plistlib.loads(target.read_bytes())
+        assert data['Label'] == g.LABEL
+        assert data['ProgramArguments'][2] == 'governor'
+        assert '--max-inflight' in data['ProgramArguments']
+        assert '--upstream' in data['ProgramArguments']
+        assert data['StandardErrorPath'].endswith('governor.launchd.log')
+        assert any(command[:3] == ['launchctl', 'bootstrap', f'gui/{os.getuid()}'] for command in calls)
+        assert g.uninstall_governor(core, run=fake_run) == 0
+        assert not target.exists()
+
+
+def test_install_and_uninstall_systemd_on_linux(tmp_path):
+    home, root = tmp_path / 'home', tmp_path / 'switch'
+    core = SimpleNamespace(HOME=home, ROOT=root, __file__=str(ROOT / 'subswitch.py'))
+    calls = []
+
+    class Result:
+        def __init__(self, code=0):
+            self.returncode, self.stderr = code, ''
+
+    def fake_run(command, **kwargs):
+        calls.append(command)
+        return Result(0)
+
+    with patch.object(g, 'setup_logging'), patch.object(g.sys, 'platform', 'linux'):
+        assert g.install_governor(core, port=18672, max_inflight=6, upstream_url='https://relay.example.com', run=fake_run) == 0
+        unit = g.systemd_unit_path(home)
+        text = unit.read_text()
+        assert 'governor' in text and '--max-inflight 6' in text and '--upstream https://relay.example.com' in text
+        assert 'OOMScoreAdjust=-200' in text
+        assert ['systemctl', '--user', 'enable', '--now', g.SYSTEMD_UNIT] in calls
+        assert g.uninstall_governor(core, run=fake_run) == 0
+        assert not unit.exists()

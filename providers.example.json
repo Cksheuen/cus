@@ -1,0 +1,24 @@
+{
+  "relay-main": {
+    "kind": "anthropic",
+    "base_url": "https://relay.example.com",
+    "model": "provider/primary-model",
+    "key_file": "~/.config/subswitch/relay.key",
+    "auth_header": "x-relay-api-key",
+    "governed": true
+  },
+  "relay-fast": {
+    "kind": "anthropic",
+    "base_url": "https://relay.example.com",
+    "model": "provider/fast-worker-model",
+    "key_file": "~/.config/subswitch/relay.key",
+    "auth_header": "x-relay-api-key",
+    "governed": true
+  },
+  "custom-env-provider": {
+    "kind": "anthropic",
+    "base_url": "https://api.example.com/anthropic",
+    "model": "my-model",
+    "key_env": "MY_PROVIDER_API_KEY"
+  }
+}

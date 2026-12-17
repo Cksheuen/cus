@@ -1,0 +1,7 @@
+#!/bin/sh
+# Persona's cusc-claude launcher puts this directory first on PATH so Persona sees a "claude" command.
+# Drop it again so cus resolves the official claude, then hand everything to cusc.
+dir=$(cd "$(dirname "$0")" && pwd)
+PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vxF "$dir" | paste -sd: -)
+export PATH
+exec "$HOME/.local/bin/cusc" "$@"
